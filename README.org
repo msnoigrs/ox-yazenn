@@ -1,0 +1,1939 @@
+#+TITLE: Org Modeエクスポートエンジン向けZenn.dev用Markdownバックエンド
+#+AUTHOR: Masanao Igarashi
+#+EMAIL: syoux2@gmail.com
+#+DATE: 2025/09/18 00:00
+#+DESCRIPTION:
+#+KEYWORDS:
+#+LANGUAGE: ja
+#+OPTIONS: H:4 num:nil toc:t ::t |:t ^:t -:t f:t *:t <:t
+#+OPTIONS: tex:t todo:t pri:nil tags:t
+#+OPTIONS: author:t creator:nil email:nil date:t
+
+* ox-yazenn
+
+** 概要
+
+ox-yazennは[[https://orgmode.org/][Org]]ファイルから[[https://zenn.dev][Zenn.dev]]用のMarkdownを生成します。
+記事用のMarkdownならびに本用のconfig.yamlやMarkdown、どちらにも対応しています。
+生成されたファイルは、Zenn CLIで扱われることを想定していますので、この文書を読む前にZenn公式の[[https://zenn.dev/zenn/articles/zenn-cli-guide][Zenn CLIで記事・本を管理する方法]]を一読願います。
+
+** ox-yazennを利用する設定
+
+以下の内容をinit.elに追加します。
+
+#+begin_src lisp
+  (require 'ox-yazenn-article) ;; 記事の体裁のMarkdownを生成する場合
+  (require 'ox-yazenn-book) ;; 本の体裁のMarkdownやconfig.yamlを生成する場合
+#+end_src
+
+** Orgバッファで利用可能な生成コマンド
+
+=C-c C-e= を押したあと、 =z= を押します。その後、目的に応じた操作を行ってください。選択肢は6つあります。
+
+*** =C-c C-e z a (org-yazenn-article-export-to-md)=
+
+Zenn.dev記事のMarkdownをテキストファイルとして生成します。
+例えば、 =myfile.org= というOrg Modeのファイルからは =myfile.md= というファイルが生成されます。ファイルは警告なく上書きされます。
+
+*** =C-c C-e z A (org-yazenn-article-export-as-md)=
+
+Zenn.dev記事のMarkdownを一時的なバッファ上に生成します。
+
+*** =C-c C-e z b (org-yazenn-book-export-to-zenn-book)=
+
+Zenn.dev本のconfig.yamlとチャプターに対応するMarkdownを生成します。Zenn.dev本を一つのOrg Modeファイルから生成する場合に使用します。
+
+*** =C-c C-e z B (org-yazenn-book-export-as-yaml)=
+
+Zenn.dev本のconfig.yamlを生成します。
+
+*** =C-c C-e z c (org-yazenn-chapter-export-to-md)=
+
+Zenn.dev本のチャプターに対応するMarkdownを生成します。
+
+*** =C-c C-e z C (org-yazenn-chapter-export-as-md)=
+
+Zenn.dev本のチャプターに対応するMarkdownを一時的なバッファ上に生成します。
+
+** org-publish対応の関数
+
+=org-publish-project-alist= の =:publising-function= に指定して利用する関数です。(参照: [[*org-publishとの連携設定例]])
+
+*** org-yazenn-article-publish-to-md
+
+記事用のMarkdownを生成する場合はこの関数を使用します。
+
+*** org-yazenn-book-publish-to-zenn-book
+
+Zenn.dev本のMarkdownやconfig.yamlを生成します。一つのOrgファイルからZenn.dev本を生成する場合はこの関数を使用します。
+
+** ox-yazennが解釈するOrg記法
+
+ox-yazennは、Zenn.devの記事を書くことと、本を書くことの両方に対応しています。
+
+*** 記事の設定(Front Matter)
+
+記事のOrgファイル記述例です。
+
+#+begin_example
+,#+TITLE: Zennの記事をOrg Modeで書く
+,#+OPTIONS: ^:t
+,#+ZENN_TYPE: idea
+,#+ZENN_EMOJI: 🌻
+,#+KEYWORDS: orgmode, emacs
+
+,* 見出し1
+
+内容
+#+end_example
+
+記事のMarkdownの出力例です。
+
+#+begin_example
+---
+title: "Zennの記事をOrg Modeで書く"
+emoji: "🌻"
+type: "idea"
+topics: ["orgmode", "emacs"]
+published: true
+---
+
+# 見出し1
+#+end_example
+
+- TITLE :: title:キーになります。記事のタイトル。
+- ZENN_TYPE :: type:キーになります。 =tech= か =idea= 。
+- ZENN_EMOJI :: emoji:キーになります。
+- KEYWORDS :: topics:キーになります。カンマ区切り。Zennの仕様により、各トピック文字列に記号やスペースを含めることはできません。
+- ZENN_PUBLISHED :: published:キーになります。 =true= か =false= 。デフォルトは =true= 。
+- ZENN_PUBLISHED_AT :: published_at:キーになります。 =yyyy-mm-dd HH:MM= か  =yyyy-mm-dd= 。
+- EXPORT_FILE_NAME :: このキーワードを指定しない場合、生成されるMarkdownのファイル名はOrgファイルの名前と同じになりますが、意図的に指定したい場合にこのキーワードで指定します。
+
+*** 一つのOrgファイルで本を書く場合の設定
+
+一つのOrgファイルで本を書く場合の記述例です。
+
+#+begin_example
+your-awesome-book.org:
+
+,#+TITLE: 本のタイトル
+,#+OPTIONS: ^:t
+,#+ZENN_SUMMARY: 本の紹介文
+,#+ZENN_PUBLISHED: true
+,#+ZENN_PRICE: 0
+,#+ZENN_TOC_DEPTH: 1
+
+,* はじめに
+:PROPERTEIS:
+:ZENN_FREE: t
+:END:
+
+はじめにの文章。
+
+,* 章
+
+章の文章。
+
+,* さいごに
+:PROPERTIES:
+:EXPORT_FILE_NAME: your-awesome-book_last
+:END:
+
+さいごにの文章。
+#+end_example
+
+config.yamlの出力例です。
+
+#+begin_example
+your-awesome-book/config.yaml:
+
+title: "本のタイトル"
+summary: "本の紹介文"
+published: true
+price: 0
+toc_depth: 1
+chapters:
+  - your-awesome-book_1
+  - your-awesome-book_2
+  - your-awesome-book_last
+#+end_example
+
+- TITLE :: title:キーになります。本のタイトル。
+- ZENN_SUMMARY :: summary:キーになります。
+- ZENN_PUBLISHED :: published:キーになります。 =true= か =false= 。デフォルトは =true= 。
+- ZENN_PRICE :: price:キーになります。 =0= か =200 - 5000= 。デフォルトは =0= 。
+- ZENN_TOC_DEPTH :: =0 - 3= 。何も指定しない場合、Zennのデフォルトは =2= 。
+
+一つのOrgファイルで1冊分の本を記述をする場合、 =org-yazenn-book-export-to-zenn-book= を実行すると、Orgファイルのファイル名が本のディレクトリ名(=本のslug)となり、その下にconfig.yamlやチャプターのMarkdownが生成されます。config.yamlのchapters:キーは自動生成されます。
+レベル1のヘッドライン単位で、チャプターのMarkdownファイルが生成されます。
+本のslugはZennの制約により最低12文字必要であるため、12文字に満たない場合アンダースコア(_)が付与されます。
+チャプターのMarkdownファイル名(=チャプターのslug)は、デフォルトでは、本のslugとヘッドライン順の番号をアンダースコア(_)で接続した名前になります。
+(例: book-slug-name/book-slug-name_1.md)
+チャプターのslugはslug文字列を返す関数を =org-yazenn-book-with-slug-function= 変数にセットすることでカスタマイズ可能です。デフォルトの関数の実装は =ox-yazenn-conf.el= を参照してください。
+この関数には4つの文字列が引数に渡されます。順に、ヘッドラインの並び順の番号、本のslug、チャプタータイトル、EXPORT_FILE_NAMEで指定された文字列です。4つ目のEXPORT_FILE_NAMEは、レベル1のヘッドライン下のPROPERTIESドロワーに書いたものが渡されます。チャプターのslugをあらかじめ指定したいときに使用します。
+
+Zennのslugの定義は、[[https://zenn.dev/zenn/articles/what-is-slug][Zennのスラッグ（slug）とは]]を参照してください。
+
+以下は、チャプターのMarkdownの出力例です。
+
+#+begin_example
+your-awesome-book/your-awesome-book_1.md:
+
+---
+title: "はじめに"
+free: true
+---
+
+はじめにの文章。
+
+your-awesome-book/your-awesome-book_2.md:
+
+---
+title: "章"
+---
+
+章の文章。
+
+your-awesome-book/your-awesome-book_last.md:
+
+---
+title: "さいごに"
+---
+
+さいごにの文章。
+
+#+end_example
+
+*** 複数のOrgファイルで本を書く場合の設定(config.yaml)
+
+config.yamlや各チャプターを別のOrgファイルとして書くこともできます。この場合は、config.yamlのchapters:キーは自動生成されません。 =ZENN_CHAPTERS= キーワードに必要なチャプターslug文字列を記述することで、書いた順にchapters:キーにリストアップされます。
+
+config.yamlを生成するOrgファイルの例。
+
+#+begin_example
+,#+TITLE: 本のタイトル
+,#+OPTIONS: ^:t
+,#+ZENN_SUMMARY: 本の紹介文
+,#+ZENN_PUBLISHED: true
+,#+ZENN_PRICE: 0
+,#+ZENN_TOC_DEPTH: 1
+,#+ZENN_CHAPTERS: chapter1 chapter2 chapter3
+#+end_example
+
+config.yamlの出力例。
+
+#+begin_example
+title: "本のタイトル"
+summary: "本の紹介文"
+published: true
+price: 0
+toc_depth: 1
+chapters:
+  - chapter1
+  - chapter2
+  - chapter3
+#+end_example
+
+- TITLE :: title:キーになります。本のタイトル。
+- ZENN_SUMMARY :: summary:キーになります。
+- ZENN_PUBLISHED :: published:キーになります。 =true= か =false= 。デフォルトは =true= 。
+- ZENN_PRICE :: price:キーになります。 =0= か =200 - 5000= 。デフォルトは =0= 。
+- ZENN_TOC_DEPTH :: =0 - 3= 。何も指定しない場合、Zennのデフォルトは =2= 。
+- ZENN_CHAPTERS :: chapters:キーになります。
+
+*** 複数のOrgファイルで本を書く場合のチャプターの設定(Front Matter)
+
+チャプターのMarkdownを生成するOrgファイルの例。
+
+#+begin_example
+,#+TITLE: チャプタータイトル
+,#+ZENN_FREE: true
+#+end_example
+
+チャプターMarkdownのFront Matter部:
+
+#+begin_example
+---
+title: "チャプタータイトル"
+free: true
+---
+#+end_example
+
+- TITLE :: title:キーになります。チャプターのタイトル。
+- ZENN_FREE :: free:キーになります。有料に設定した本で部分的にチャプターを無料公開する場合に =true= にします。デフォルトは出力なしです。
+- EXPORT_FILE_NAME :: このキーワードを指定しない場合、生成されるMarkdownのファイル名はOrgファイルの名前と同じになります。意図的に別の名前にしたい場合に使用します。
+
+*** 一般的なMarkdownに共通の記法
+
+このセクションではOrg記法のうち、一般的なMarkdownに変換されるものを説明します。次のセクションでは、Zenn特有のMarkdownに変換されるOrg記法を説明します。
+
+**** パラグラフ中の改行
+
+=org-yazenn-preserve-filling= 変数が =t= の場合、改行はOrgファイルで記述されたままMarkdownに出力されます。デフォルトは =t= です。 =nil= や ="false"= や =""= の場合は、改行前後に =:multibyte:= 文字がある場合、改行が取り除かれ前後の行が結合されます。 改行前後が =:unibyte:= 文字の場合は、結合されずそのまま出力されます。
+各Orgファイルで =#+PRESERVE_FILLING:= キーワードを記述することでも制御可能です。
+
+Org:
+
+#+begin_example
+,#+PRESERVE_FILLING: t
+
+文章の途中に
+改行がある。
+
+文章の途中に改行があり、
+alphabetで始まる。
+
+文章の途中に改行があり、
+    次の行頭にスペース4つある。
+
+文章の途中に改行があり、
+　次の行頭に全角スペースがある。
+
+文章の途中に改行があり、
+	次の行頭にタブがある。
+
+文章の途中に改行があり、
+    
+スペースだけの行が挟まっている。別のパラグラフとして扱われる。
+
+A sentence with
+a line break.
+#+end_example
+
+Markdown(org-yazenn-preserve-fillingがtの場合):
+
+#+begin_example
+
+文章の途中に
+改行がある。
+
+文章の途中に改行があり、
+alphabetで始まる。
+
+文章の途中に改行があり、
+次の行頭にスペース4つある。
+
+文章の途中に改行があり、
+次の行頭に全角スペースがある。
+
+文章の途中に改行があり、
+次の行頭にタブがある。
+
+文章の途中に改行があり、
+
+スペースだけの行が挟まっている。別のパラグラフとして扱われる。
+
+A sentence with
+a line break.
+#+end_example
+
+Org:
+
+#+begin_example
+,#+PRESERVE_FILLING: nil
+
+文章の途中に
+改行がある。
+
+文章の途中に改行があり、
+alphabetで始まる。
+
+文章の途中に改行があり、
+    次の行頭にスペース4つある。
+
+文章の途中に改行があり、
+　次の行頭に全角スペースがある。
+
+文章の途中に改行があり、
+	次の行頭にタブがある。
+
+文章の途中に改行があり、
+    
+スペースだけの行が挟まっている。別のパラグラフとして扱われる。
+
+A sentence with
+a line break.
+#+end_example
+
+Markdown(org-yazenn-preserve-fillingがnilの場合):
+
+#+begin_example
+文章の途中に改行がある。
+
+文章の途中に改行があり、alphabetで始まる。
+
+文章の途中に改行があり、次の行頭にスペース4つある。
+
+文章の途中に改行があり、次の行頭に全角スペースがある。
+
+文章の途中に改行があり、次の行頭にタブがある。
+
+文章の途中に改行があり、
+
+スペースだけの行が挟まっている。別のパラグラフとして扱われる。
+
+A sentence with
+a line break.
+#+end_example
+
+**** 見出し
+
+Org modeのヘッドラインが、Markdownの見出しとして出力されます。[fn:headlines]
+
+[fn:headlines] Headlines https://orgmode.org/manual/Headlines.html
+
+Org:
+
+#+begin_example
+,* 見出し1
+
+コンテンツ1
+
+,** 見出し1-1
+
+コンテンツ1-1
+
+,*** 見出し1-1-3
+
+コンテンツ1-1-3
+#+end_example
+
+Markdown:
+
+#+begin_example
+# 見出し1
+
+コンテンツ1
+
+## 見出し1-1
+
+コンテンツ1-1
+
+### 見出し1-1-3
+
+コンテンツ1-1-3
+#+end_example
+
+**** プレーンリスト
+
+Org modeでは、番号なしリスト、番号付きリスト、説明リストの3種類が使えます。[fn:plainlists]
+
+[fn:plainlists] Plain Lists https://orgmode.org/manual/Plain-Lists.html
+
+Org:
+
+#+BEGIN_EXAMPLE
+1. リスト項目1
+1. リスト項目2
+   + リスト+プラスで始まる1
+   + リスト+プラスで始まる2
+3. リスト項目3
+   - リスト-ハイフンで始まる1
+   リスト項目の下、改行してある行
+ここからコンテンツ。
+以下は説明リスト:
+- 説明1 :: リスト内容1単一行
+- 説明2 :: リスト内容2複数行
+  複数行つづき。
+
+1. リスト一つだけ
+
++ プラス一つだけ
+
+- マイナス一つだけ
+
++ 混在1
+- 混在2
+#+END_EXAMPLE
+
+Markdown:
+
+#+begin_example
+1. リスト項目1
+2. リスト項目2
+
+   - リスト+プラスで始まる1
+   - リスト+プラスで始まる2
+3. リスト項目3
+
+   - リスト-ハイフンで始まる1
+
+   リスト項目の下、改行してある行
+
+ここからコンテンツ。
+以下は説明リスト:
+
+- **説明1:** リスト内容1単一行
+- **説明2:** リスト内容2複数行
+  複数行つづき。
+
+- リスト一つだけ
+
+- プラス一つだけ
+
+- マイナス一つだけ
+
+- 混在1
+- 混在2
+#+end_example
+
+**** チェックボックス
+
+Org modeのチェックボックス状態には3態あります。[fn:checkboxes]
+
+[fn:checkboxes] Checkboxes https://orgmode.org/manual/Checkboxes.html
+
+Org:
+
+#+begin_example
+- [ ] 説明1 :: てすと1
+- [X] 説明2 :: てすと2
+
+- [ ] てすと1
+- [X] てすと2
+- [-] てすと3
+  - [X] てすと4
+  - [ ] てすと5
+#+end_example
+
+Markdown:
+
+#+begin_example
+- [ ] **説明1:** てすと1
+- [X] **説明2:** てすと2
+
+- [ ] てすと1
+- [X] てすと2
+- 🔳 てすと3
+
+  - [X] てすと4
+  - [ ] てすと5
+#+end_example
+
+**** Markdownにおいて特別な意味を持つ文字や文字列
+
+バックスラッシュは、Markdownにおいてエスケープ文字として扱わるため、2つ重ねて出力されます。
+HTMLコメント形式の記述は、Markdownにおいてコメント扱いされるため、バックスラッシュでエスケープして出力されます。
+
+Org:
+
+#+begin_example
+特殊文字 \ バックスペース
+<!-- HTMLコメント -->
+,# (シャープ+スペース)で始まる行はOrgではコメント扱いなのでMarkdownには出力されない。
+#+MD: \# シャープで始まる行をMarkdownに出力したい場合は、後述するMarkdownフラグメント記法を利用する
+#+end_example
+
+=#+MD= の代わりに =#+MARKDOWN= =#+ZENN= でも可です。
+
+Markdown:
+
+#+begin_example
+特殊文字 \\ バックスペース
+\<!-- HTMLコメント --\>
+\# シャープ+スペースで始まる行をMarkdownに出力したい場合は、後述するMarkdownフラグメント記法を利用する
+#+end_example
+
+**** Orgの強制改行
+
+Org modeでは行末にバックスラッシュを2つ書くことで強制的に改行することを表現します。[fn:paragraphs] Markdownではスペースを2つ出力します。
+
+[fn:paragraphs] Paragraphs https://orgmode.org/manual/Paragraphs.html
+
+Org:
+
+#+begin_example
+Org modeの強制改行バックスラッシュ2つ \\
+がある場合。
+#+end_example
+
+Markdown:
+
+#+begin_example
+Org modeの強制改行バックスラッシュ2つ   (←スペース2つ)
+がある場合。
+#+end_example
+
+**** 詩句ブロック(verseブロック)
+
+詩句ブロックは引用ブロックになります。[fn:paragraphs]
+
+Org:
+
+#+begin_example
+,#+begin_verse
+    怪物と戦う者は、戦ううちに自分も怪物とならないように用心した方がいい
+    深淵をのぞく時、深淵もまたこちらをのぞいているのだ
+
+                                                             -- ニーチェ
+,#+end_verse
+#+end_example
+
+Markdown:
+
+#+begin_example
+> 怪物と戦う者は、戦ううちに自分も怪物とならないように用心した方がいい
+> 深淵をのぞく時、深淵もまたこちらをのぞいているのだ
+> 							 -- ニーチェ
+#+end_example
+
+**** 引用ブロック(quoteブロック)
+
+引用ブロックはそのまま引用ブロックになります。[fn:paragraphs]
+
+Org:
+
+#+begin_example
+,#+begin_quote
+クォートブロック
+
+目がさめるとベッドの上で大きな毒虫になっていた -- フランツ・カフカ
+,#+end_quote
+#+end_example
+
+Markdown:
+
+#+begin_example
+> クォートブロック
+> 
+> 目がさめるとベッドの上で大きな毒虫になっていた -- フランツ・カフカ
+#+end_example
+
+**** exampleブロック
+
+exampleブロックは言語ラベルなしのコードブロックになります。[fn:literalexamples]
+
+[fn:literalexamples] Literal Examples https://orgmode.org/manual/Literal-Examples.html
+
+Org:
+
+#+begin_example
+,#+begin_example
+exampleブロック1
+  exampleブロック2
+,#+end_example
+#+end_example
+
+Markdown:
+
+#+begin_example
+```
+exampleブロック1
+  exampleブロック2
+```
+#+end_example
+
+**** srcブロック
+
+srcブロックはコードブロックになります。言語ラベルを指定可能です。[fn:literalexamples]
+Org modeのsrcブロックでは、 =+n= や =-n= で行数の指定が可能ですが、Markdownにはその情報は出力されません。
+
+Org:
+
+#+begin_example
+,#+begin_src js
+  const great = () => {
+    console.log("Awesome");
+  };
+,#+end_src
+#+end_example
+
+Markdown:
+
+#+begin_example
+```js
+const great = () => {
+  console.log("Awesome");
+};
+```
+#+end_example
+
+Zennオリジナル機能のコードブロックにファイル名を表示する場合や、diffのシンタックスハイライト機能を使う場合は[[*コードブロックのファイル名およびdiff属性付加]]を参照してください。
+
+**** 固定長リージョン
+
+Org modeの固定長リージョンは、exampleブロックと同様にコードブロックになります。
+固定長リージョンは、 =:+スペース= で始まる行です。[fn:literalexamples]
+
+Org:
+
+#+begin_example
+: ここは
+: 固定長のエリア
+#+end_example
+
+Markdown:
+
+#+begin_example
+```
+ここは
+固定長のエリア
+```
+#+end_example
+
+**** ダイナミックブロック
+
+ダイナミックブロックとはOrgファイル上でelispプログラムを実行し、その実行結果を =#+BEGIN:= と =#+END:= の間に挿入する機能です。[fn:dynamicblock]
+=#+BEGIN:= と =#+END:= の間の文字列だけがMarkdownに出力されます。
+
+[fn:dynamicblock] Dynamic Blocks https://orgmode.org/manual/Dynamic-Blocks.html
+
+Org:
+
+#+begin_example
+#+BEGIN: dynamic
+ダイナミックブロックの機能を使って出力された内容。
+#+END:
+#+end_example
+
+Markdown:
+
+#+begin_example
+ダイナミックブロックの機能を使って出力された内容。
+#+end_example
+
+**** 中央寄せブロック(centerブロック)
+
+centerブロックは無効です。[fn:paragraphs]
+
+Org:
+
+#+begin_example
+,#+begin_center
+中央寄せ
+,#+end_center
+#+end_example
+
+Markdown:
+
+#+begin_example
+中央寄せ
+#+end_example
+
+**** コメントブロック(commentブロック)
+
+コメントブロックは、除去されます。[fn:commentlines]
+
+[fn:commentlines] Comment Lines https://orgmode.org/manual/Comment-Lines.html
+
+Org:
+
+#+begin_example
+,#+begin_comment
+コメント行1
+コメント行2
+,#+end_comment
+#+end_example
+
+=# + スペース= で始まる行もコメント扱いになり、除去されます。
+
+**** 強調、モノスペース
+
+Markdownにはアンダーラインに相当する機能はありません。[fn:emphasisandmonospace]
+
+[fn:emphasisandmonospace] Emphasis and Monospace https://orgmode.org/manual/Emphasis-and-Monospace.html
+
+Org:
+
+#+begin_example
+*ボールド* /イタリック/ _アンダーライン_ =バーベイタム= ~コード~ +打ち消し+
+#+end_example
+
+Markdown:
+
+#+begin_example
+**ボールド** _イタリック_ アンダーライン `バーベイタム` `コード` ~~打ち消し~~
+#+end_example
+
+組み合わせたときの、エッジケース。
+
+Org:
+
+#+begin_example
+/*boldの処理をしたあとにitalicの処理がくる*/
+*/italicの処理をしたあとにboldの処理がくる/*
+
+**bold**
+//italic//
+/*italic2*/
+/**italic3**/
+__underlined__
+==verbatim==
+~~code~~
+++strike-through++
++++++
+++++
+++*/mix/*++
+#+end_example
+
+Markdown:
+
+#+begin_example
+_**boldの処理をしたあとにitalicの処理がくる**_
+**_italicの処理をしたあとにboldの処理がくる_**
+
+**\*bold\***
+_\_italic\__
+_**italic2**_
+_**\*italic3\***_
+underlined
+`=verbatim=`
+`~code~`
+~~+strike-through+~~
+~~+++~~
+~~++~~
+~~+**_mix_**+~~
+#+end_example
+
+**** 上付き文字、下付き文字(subscript,superscript)
+
+org-export-with-sub-superscripts 変数の設定値によって、出力が変わります。
+設定値は、nil か t か "{}" のいずれかです。[fn:subsuperscripts]
+OrgファイルのOPTIONSキーワード行で、^:t などのように記述すると、ファイル毎に設定することが可能です[fn:exportsettings]。
+
+[fn:subsuperscripts] Subscripts and Superscripts https://orgmode.org/manual/Subscripts-and-Superscripts.html
+[fn:exportsettings] Export Settings https://orgmode.org/manual/Export-Settings.html
+
+Org (#+OPTIONS: ^:t):
+
+#+begin_example
+H_{2}O
+H_2 O
+E = mc^{2}
+E = mc^2
+#+end_example
+
+Markdown:
+
+アンダースコア(_)やハット(^)は数式扱いで出力されます。
+
+#+begin_example
+H$_{2}$O
+H$_{2}$ O
+E = mc$^{2}$
+E = mc$^{2}$
+#+end_example
+
+Org (#+OPTIONS: ^:nil):
+
+#+begin_example
+H_{2}O
+H_2 O
+E = mc^{2}
+E = mc^2
+#+end_example
+
+Markdown:
+
+アンダースコア(_)もハット(^)も数式扱いされずにそのまま出力されます。
+
+#+begin_example
+H_{2}O
+H_2 O
+E = mc^{2}
+E = mc^2
+#+end_example
+
+Org (#+OPTIONS: ^:{}):
+
+={}= で囲った場合のみ数式扱いになります。
+
+#+begin_example
+H_{2}O
+H_2 O
+E = mc^{2}
+E = mc^2
+#+end_example
+
+Markdown:
+
+#+begin_example
+H$_{2}$O
+H_2 O
+E = mc$^{2}$
+E = mc^2
+#+end_example
+
+**** LaTeXフラグメント
+
+=$= 1つで囲む場合、インラインでの数式扱いとなり、2つで囲むと数式ブロックとなります。[fn:latexflagments] Zennでは数式はKaTeX記法が使えます。
+
+[fn:latexflagments] LaTeX fragments https://orgmode.org/manual/LaTeX-fragments.html
+
+Org:
+
+#+begin_example
+ If $a^2=b$ and \( b=2 \), then the solution must be
+ either $$ a=+\sqrt{2} $$ or \[ a=-\sqrt{2} \].
+#+end_example
+
+Markdown:
+
+#+begin_example
+If $a^2=b$ and $b=2$, then the solution must be
+either 
+
+$$
+
+a=+\sqrt{2}
+
+$$
+
+or 
+
+$$
+
+a=-\sqrt{2}
+
+$$
+
+.
+#+end_example
+
+**** 水平線
+
+Orgではダッシュを最低5つ書きます。[fn:horizontalrules]
+
+[fn:horizontalrules] Horizontal Rules https://orgmode.org/manual/Horizontal-Rules.html
+
+Org:
+
+#+begin_example
+-----
+#+end_example
+
+Markdown:
+
+#+begin_example
+---
+#+end_example
+
+**** 表
+
+Orgでは、表の表現方法が3種類あります。どの表現方法にも対応しています。[fn:tables] 列のアライメント情報もMarkdown出力に反映されます。表のキャプションやリンクターゲットの情報は出力されません。
+
+[fn:tables] Tables https://orgmode.org/manual/Tables.html
+
+Org:
+
+#+begin_example
+| 列名1 | 列名2 | 列名3 |
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+
+| 列名1 | 列名2 | 列名3 |
+|     1 |     2 |     3 |
+|     4 |     5 |     6 |
+|     7 |     8 |     9 |
+
+| 列名1 | 列名2 | 列名3 |
+|-------+-------+-------|
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+
+|-------+-------+-------|
+| 列名1 | 列名2 | 列名3 |
+|-------+-------+-------|
+| 1     | 2     | 3     |
+|-------+-------+-------|
+| AAAA  | BBBB  | CCCC  |
+|-------+-------+-------|
+| END1  | END2  | END3  |
+|-------+-------+-------|
+
+,#+CAPTION: 表キャプション
+,#+NAME: tablelabel
+| 列名1 | 列名2 | 列名3 |
+|-------+-------+-------|
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+
+| 列名1 | 列名2 | 列名3 |
+|-------+-------+-------|
+| <r>   |<c>    | <l>   |
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+
+| 列名1 | 列名2 | 列名3 |
+|-------+-------+-------|
+| <l>  |<c>    | <r>  |
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+#+end_example
+
+Markdown:
+
+#+begin_example
+| 列名1 | 列名2 | 列名3 |
+| :---- | :---- | :---- |
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+
+| 列名1 | 列名2 | 列名3 |
+| ----: | ----: | ----: |
+|     1 |     2 |     3 |
+|     4 |     5 |     6 |
+|     7 |     8 |     9 |
+
+| 列名1 | 列名2 | 列名3 |
+| :---- | :---- | :---- |
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+
+| 列名1 | 列名2 | 列名3 |
+| :---- | :---- | :---- |
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+
+| 列名1 | 列名2 | 列名3 |
+| :---- | :---- | :---- |
+| 1     | 2     | 3     |
+| AAAA  | BBBB  | CCCC  |
+| END1  | END2  | END3  |
+
+| 列名1 | 列名2 | 列名3 |
+| ----: | :---: | :---- |
+|     1 |   2   | 3     |
+|  AAAA | BBBB  | CCCC  |
+|  END1 | END2  | END3  |
+
+| 列名1 | 列名2 | 列名3 |
+| :---- | :---: | ----: |
+| 1     |   2   |     3 |
+| AAAA  | BBBB  |  CCCC |
+| END1  | END2  |  END3 |
+#+end_example
+
+**** 脚注
+
+Orgの脚注をMarkdownの様式に変換します。[fn:creatingfootnotes] 脚注のラベルは番号を使います。
+Markdownファイルの最後に「#脚注」見出しが設けられ、そこに脚注が書き出されます。
+
+[fn:creatingfootnotes] Creating Footnotes https://orgmode.org/manual/Creating-Footnotes.html
+
+Org:
+
+#+begin_example
+Org mode[fn:org] is for keeping notes, maintaining TODO lists, planning projects, and authoring documents with a fast and effective plain-text system.
+
+[fn:org] org-mode [[http://orgmode.org]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+Org mode[^1] is for keeping notes, maintaining TODO lists, planning projects, and authoring documents with a fast and effective plain-text system.
+
+# 脚注
+
+[^1]: org-mode <http://orgmode.org>
+#+end_example
+
+**** ハイパーリンク
+
+リンクを設けます。[fn:hyperlinks] ただしリンク先が画像ファイルの場合は、[[*画像]]を参照してください。
+
+[fn:hyperlinks] Hyperlinks https://orgmode.org/guide/Hyperlinks.html
+
+***** 外部リンク
+
+Orgの外部リンク[fn:externallinks]。
+
+[fn:externallinks] External Links https://orgmode.org/manual/External-Links.html
+
+Org:
+
+#+begin_example
+[[https://orgmode.org/][Org Mode]]
+[[https://orgmode.org]] はOrg Modeの公式サイトです。
+[[https://zenn.dev]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+[Org Mode](https://orgmode.org)
+<https://orgmode.org> はOrg Modeの公式サイトです。
+https://zenn.dev
+#+end_example
+
+***** 内部リンク
+
+Orgの内部リンク機能には、以下の6種類があります。[fn:internallinks]
+
+[fn:internallinks] Internal Links https://orgmode.org/manual/Internal-Links.html
+
+=ox-yazenn= では一つを除いてすべて対応しています。Markdownではリンク先が属する見出しに自動生成されるアンカーへのリンクに代替します。Zennのアンカー用id文字列の生成規則に対応しています。[fn:anchorstring]
+最後の =#+NAME:= キーワードを用いた内部リンクはMarkdownでは表現できません。
+
+[fn:anchorstring] ZennでのMarkdownページ内リンクの書き方 https://zenn.dev/k_kuroguro/articles/759fefb5b07667
+
+- 2重アングルブラケットを用いてリンク先 =<​<ターゲット>>= を設置して、 =[​[ターゲット]]= でリンクする
+- ヘッドラインにCUSTOM_IDやIDプロパティを設置せずに、ヘッドラインに対して =[​[*ヘッドラインテキスト]]= でリンクする
+- ヘッドラインにCUSTOM_IDプロパティを設置して、ヘッドラインに対して =[​[*ヘッドラインテキスト]]= でリンクする
+- ファイルやヘッドラインにIDプロパティを設置して、ヘッドラインに対して =<id​:IDプロパティの値>= もしくは =<id​:IDプロパティの値::*ヘッドラインテキスト>= でリンクする [fn:handlinglinks]
+- 3重アングルブラケットを用いてリンク先 =<<<ラジオターゲット>​>>= を設置すると、 =ラジオターゲット= の文字列が自動でリンクとなる [fn:radiotargets]
+- 表やリスト、ブロックに対して =#+NAME:= キーワードを用いて名前を設置、 =[​[名前]]= でリンクする
+
+[fn:handlinglinks] Handling Links https://orgmode.org/manual/Handling-Links.html
+[fn:radiotargets] Radio Targets https://orgmode.org/manual/Radio-Targets.html
+
+本のチャプターを跨ぐ内部リンクについても対応しています。
+一つのOrg modeファイルから本用のMarkdownを生成する場合、チャプター毎にMarkdownが生成されますが、見出しアンカーに対するリンクはファイルを跨いでも正しく機能します。そのためには =org-yazenn-zenndev-username= 変数にZenn.devのサイトのユーザー名を設定しておく必要があります。
+
+Org:
+
+#+begin_example
+,* 見出し1
+:PROPERTIES:
+:CUSTOM_ID: customid1
+:END:
+
+2順アングルブラケットを用いてリンク先 <<2重アングルブラケット>> を設置する。
+
+,* 見出し2
+:PROPERTIES:
+:ID: midashi2
+:END:
+
+ここに<<<ラヂオ>>>を置く。
+
+,* リンクテスト
+
+[[*見出し1]]にリンクします。
+[[2重アングルブラケット]]がある見出しへのリンクです。
+midashi2のIDがある見出しは、<id:midashi2>です。
+ラヂオには自動でリンクが置かれる。
+
+#+end_example
+
+Markdown:
+
+#+begin_example
+# 見出し1
+
+2順アングルブラケットを用いてリンク先 2重アングルブラケット を設置する。
+
+# 見出し2
+
+ここに**ラヂオ**を置く。
+
+# リンクテスト
+
+[見出し1](#%E8%A6%8B%E5%87%BA%E3%81%971)にリンクします。
+[2重アングルブラケット](#%E8%A6%8B%E5%87%BA%E3%81%971)がある見出しへのリンクです。
+midashi2のIDがある見出しは、[見出し2](#%E8%A6%8B%E5%87%BA%E3%81%972)です。
+[ラヂオ](#%E8%A6%8B%E5%87%BA%E3%81%972)には自動でリンクが置かれる。
+
+#+end_example
+
+**** 画像
+
+Orgでは画像はリンクと同じ形式で記述します。Markdownの画像表現に変換されます。
+
+Org:
+
+#+begin_example
+[[/images/image1.png]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+![](/images/image1.png)
+#+end_example
+
+画像にリンクを設置する場合は以下のように記述します。
+
+Org:
+
+#+begin_example
+[[/images/image1.png][https://zenn.dev]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+[![](/images/image1.png)](https://zenn.dev)
+#+end_example
+
+画像にAltテキストや、キャプション、横幅を指定するには、[[*画像のAltテキスト、キャプション、横幅指定]] を参照してください。Zenn仕様のMarkdownの機能を利用できます。
+
+**** Markdownフラグメント
+
+Markdownとしてそのまま出力したい場合に利用します。
+Orgの記法は3種類あります。
+
+***** =@@zenn:= =@@= を使って部分的にそのまま出力する
+
+Org:
+
+#+begin_example
+ここは@@zenn: \# スニペットこのまま@@出力されます。
+#+end_example
+
+Markdown:
+
+#+begin_example
+ここは \# スニペットこのまま出力されます。
+#+end_example
+
+***** =#+MD:= =#+MARKDOWN:= =#+ZENN:= キーワードで行をそのまま出力する
+
+Org:
+
+#+begin_example
+,#+MD: ## この行はそのまま出力される
+#+end_example
+
+Markdown:
+
+#+begin_example
+## この行はそのまま出力される
+#+end_example
+
+***** exportブロックを使ってブロック内をそのまま出力する
+
+exportブロックのパラメータには、mdかmarkdownかzennのいずれかを指定します。
+
+Org:
+
+#+begin_example
+,#+begin_export md
+ここは
+そのまま
+出力されるブロック
+,#+end_export
+#+end_example
+
+Markdown:
+
+#+begin_example
+ここは
+そのまま
+出力されるブロック
+#+end_example
+
+**** 目次
+
+目次は、 =#+OPTIONS: toc:t= (org-export-with-toc) の値に影響を受けることなく、Markdownには出力されません。ZennではMarkdownから自動で目次が生成されます。
+
+*** Zenn固有のMarkdownに対応する記法
+
+ox-yazennは[[https://zenn.dev/zenn/articles/markdown-guide][ZennのMarkdown記法一覧]]に対応したMarkdownを生成します。Zennオリジナルの記法にも対応しています。
+
+**** 画像のAltテキスト、キャプション、横幅指定
+
+***** 画像にAltテキストを指定する
+
+Orgでは表現方法はありませんが、HTMLバックエンドでは =#+ATTR_HTML: :alt Altテキスト= で指定するようですので、倣って =#+ATTR_ZENN:= キーワードを用います。
+
+Org:
+
+#+begin_example
+#+ATTR_ZENN: :alt Altテキスト
+[[/images/image1.png]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+![Altテキスト](/images/image1.png)
+#+end_example
+
+***** 画像にキャプションをつける
+
+HTMLバックエンドに倣って =#+CAPTION:= キーワードを用います。
+
+Org:
+
+#+begin_example
+#+CAPTION: キャプション
+[[/images/image1.png]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+![](/images/image1.png)
+*キャプション*
+#+end_example
+
+***** 画像の横幅を指定する
+
+=#+ATTR_ZENN: :width= を用います。Zenn固有のパラメータです。
+
+Org:
+
+#+begin_example
+#+ATTR_ZENN: :width 250
+[[/images/image1.png]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+![](/images/image1.png =250x)
+#+end_example
+
+***** Altテキスト、キャプション、横幅を指定する
+
+組み合わせて指定できます。
+
+Org:
+
+#+begin_example
+#+CAPTION: キャプション
+#+ATTR_ZENN: :alt Altテキスト :width 250
+[[/images/image1.png]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+![Altテキスト](/images/image1.png =250x)
+*キャプション*
+#+end_example
+
+**** コードブロックのファイル名およびdiff属性付加
+
+コードブロックにファイル名を指定したり、diffのシンタックスハイライト[fn:srcfilename]を適用したい場合は #+ATTR_ZENN: キーワードをsrcブロックの前に記述し、caption属性やdiff属性を指定します。
+
+[fn:srcfilename] 
+[[https://zenn.dev/zenn/articles/markdown-guide#%E3%82%B3%E3%83%BC%E3%83%89%E3%83%96%E3%83%AD%E3%83%83%E3%82%AF][ZennのMarkdown記法一覧#コードブロック]]
+
+Org:
+
+#+begin_example
+,#+ATTR_ZENN: :caption foobar.js
+,#+begin_src js 
+const great = () => {
+  console.log("Awesome")
+}
+,#+end_src
+
+,#+ATTR_ZENN: :diff t
+,#+begin_src js 
+@@ -4,6 +4,5 @@
++    const foo = bar.baz([1, 2, 3]) + 1;
+-    let foo = bar.baz([1, 2, 3]);
+,#+end_src
+
+,#+ATTR_ZENN: :diff t :caption foobar.js
+,#+begin_src js 
+@@ -4,6 +4,5 @@
++    const foo = bar.baz([1, 2, 3]) + 1;
+-    let foo = bar.baz([1, 2, 3]);
+,#+end_src
+#+end_example
+
+Markdown:
+
+#+begin_example
+```js:foobar.js
+const great = () => {
+  console.log("Awesome")
+}
+```
+
+```diff js
+@@ -4,6 +4,5 @@
++    const foo = bar.baz([1, 2, 3]) + 1;
+-    let foo = bar.baz([1, 2, 3]);
+```
+
+```diff js:foobar.js
+@@ -4,6 +4,5 @@
++    const foo = bar.baz([1, 2, 3]) + 1;
+-    let foo = bar.baz([1, 2, 3]);
+```
+#+end_example
+
+**** スペシャルブロック(message,alert,quote)
+
+Zenn独自の記法、メッセージ[fn:zennmsg]、警告メッセージ[fn:zennmsg]、アコーディオン[fn:zenndetails]、またはそれら要素のネスト[fn:zennnest]に対応しています。
+
+[fn:zennmsg] Zenn独自の記法 メッセージ https://zenn.dev/zenn/articles/markdown-guide#%E3%83%A1%E3%83%83%E3%82%BB%E3%83%BC%E3%82%B8 
+[fn:zenndetails] Zenn独自の記法 アコーディオン（トグル） https://zenn.dev/zenn/articles/markdown-guide#%E3%82%A2%E3%82%B3%E3%83%BC%E3%83%87%E3%82%A3%E3%82%AA%E3%83%B3%EF%BC%88%E3%83%88%E3%82%B0%E3%83%AB%EF%BC%89
+[fn:zennnest] Zenn独自の記法 要素をネストさせるには https://zenn.dev/zenn/articles/markdown-guide#%E8%A6%81%E7%B4%A0%E3%82%92%E3%83%8D%E3%82%B9%E3%83%88%E3%81%95%E3%81%9B%E3%82%8B%E3%81%AB%E3%81%AF
+
+Org:
+
+#+begin_example
+,#+begin_message
+メッセージ
+,#+end_message
+
+,#+attr_zenn: :type message
+,#+begin_quote
+メッセージはquoteブロックでも可
+,#+end_quote
+
+,#+begin_alert
+警告メッセージ
+,#+end_alert
+
+,#+attr_zenn: :type alert
+,#+begin_quote
+警告メッセージもquoteブロックでも可
+,#+end_quote
+
+,#+attr_zenn: :type details :title タイトル
+,#+begin_quote
+表示したい内容
+,#+end_quote
+#+end_example
+
+Markdown:
+
+#+begin_example
+:::message
+メッセージ
+:::
+
+:::message
+メッセージはquoteブロックでも可
+:::
+
+:::message alert
+警告メッセージ
+:::
+
+:::message alert
+警告メッセージもquoteブロックでも可
+:::
+
+:::details タイトル
+表示したい内容
+:::
+#+end_example
+
+quoteブロックとの併用で、ネストすることもできます。
+
+Org:
+
+#+begin_example
+,#+attr_zenn: :type message
+,#+begin_quote
+メッセージ外
+,#+begin_message
+メッセージ中
+,#+end_message
+,#+begin_alert
+メッセージ中アラート
+,#+end_alert
+,#+end_quote
+
+,#+begin_message
+メッセージ外
+,#+attr_zenn: :type details :title タイトル
+,#+begin_quote
+メッセージ中
+,#+end_quote
+,#+end_message
+
+,#+attr_zenn: :type details :title タイトル
+,#+begin_quote
+,#+begin_message
+アコーディオンメッセージ中
+,#+end_message
+,#+end_quote
+#+end_example
+
+Markdown:
+
+#+begin_example
+::::message
+メッセージ外
+:::message
+メッセージ中
+:::
+:::message alert
+メッセージ中アラート
+:::
+::::
+
+::::message
+メッセージ外
+:::details タイトル
+メッセージ中
+:::
+::::
+
+::::details タイトル
+:::message
+アコーディオンメッセージ中
+:::
+::::
+#+end_example
+
+**** コンテンツの埋め込み
+
+Zennのコンテンツの埋め込み機能に対応する記述方法です。[fn:zennembed]
+基本的には、URLのみの行を記述するだけで機能します。
+
+[fn:zennembed] コンテンツの埋め込み https://zenn.dev/zenn/articles/markdown-guide#%E3%82%B3%E3%83%B3%E3%83%86%E3%83%B3%E3%83%84%E3%81%AE%E5%9F%8B%E3%82%81%E8%BE%BC%E3%81%BF
+
+***** リンクカード
+
+URLだけの行、もしくはURLのリンク形式だけの行は、Zennのリンクカード機能の対象になります。アンダースコアが含まれるURLの場合、 =@[card](URL}= 形式で出力されます。[fn:zennlinkcard]
+
+[fn:zennlinkcard] リンクカード https://zenn.dev/zenn/articles/markdown-guide#%E3%83%AA%E3%83%B3%E3%82%AF%E3%82%AB%E3%83%BC%E3%83%89
+
+Org:
+
+#+begin_example
+https://orgmode.org
+
+[[https://orgmode.org]]
+
+https://zenn.dev/__dummy
+
+[[https://zenn.dev/__dummy]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+https://orgmode.org
+
+https://orgmode.org
+
+@[card](https://zenn.dev/__dummy)
+
+@[card](https://zenn.dev/__dummy)
+#+end_example
+
+***** X（Twitter）のポスト（ツイート）
+
+リンクカードと同様に、x.comのポストに対するURLだけの行を記述します。前後に改行が必要です。
+
+Org:
+
+#+begin_example
+
+https://x.com/elonmusk/status/1685096284275802112
+
+[[https://x.com/elonmusk/status/1685096284275802112]]
+
+#+end_example
+
+Markdown:
+
+#+begin_example
+
+https://x.com/elonmusk/status/1685096284275802112
+
+https://x.com/elonmusk/status/1685096284275802112
+
+#+end_example
+
+***** YouTube
+
+リンクカードと同様に、www.youtube.comのポストに対するURLだけの行を記述します。前後に改行が必要です。
+
+Org:
+
+#+begin_example
+
+https://www.youtube.com/watch?v=WRVsOCh907o
+
+[[https://www.youtube.com/watch?v=WRVsOCh907o]]
+
+#+end_example
+
+Markdown:
+
+#+begin_example
+
+https://www.youtube.com/watch?v=WRVsOCh907o
+
+https://www.youtube.com/watch?v=WRVsOCh907o
+
+#+end_example
+
+***** GitHub
+
+リンクカードと同様に、github.comのポストに対するURLだけの行を記述します。前後に改行が必要です。
+
+Org:
+
+#+begin_example
+
+https://github.com/octocat/Hello-World/blob/master/README
+
+https://github.com/octocat/Spoon-Knife/blob/main/README.md#L1-L3
+
+https://github.com/octocat/Spoon-Knife/blob/main/README.md#L3
+
+[[https://github.com/octocat/Hello-World/blob/master/README]]
+
+[[https://github.com/octocat/Spoon-Knife/blob/main/README.md#L1-L3]]
+
+[[https://github.com/octocat/Spoon-Knife/blob/main/README.md#L3]]
+
+#+end_example
+
+Markdown:
+
+#+begin_example
+
+https://github.com/octocat/Hello-World/blob/master/README
+
+https://github.com/octocat/Spoon-Knife/blob/main/README.md#L1-L3
+
+https://github.com/octocat/Spoon-Knife/blob/main/README.md#L3
+
+https://github.com/octocat/Hello-World/blob/master/README
+
+https://github.com/octocat/Spoon-Knife/blob/main/README.md#L1-L3
+
+https://github.com/octocat/Spoon-Knife/blob/main/README.md#L3
+
+#+end_example
+
+***** GitHub Gist
+
+リンクカードと同様に、gist.github.comのポストに対するURLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https://gist.github.com/foo/bar
+
+[[https://gist.github.com/foo/bar]]
+
+https://gist.github.com/foo/bar?file=example.json
+
+[[https://gist.github.com/foo/bar?file=example.json]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+https://gist.github.com/foo/bar
+
+https://gist.github.com/foo/bar
+
+https://gist.github.com/foo/bar?file=example.json
+
+https://gist.github.com/foo/bar?file=example.json
+#+end_example
+
+***** CodePen
+
+リンクカードと同様に、codepen.ioの埋め込み用URLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https://codepen.io/ページ
+
+[[https://codepen.io/ページ]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[codepen](https://codepen.io/ページ)
+
+@[codepen](https://codepen.io/ページ)
+#+end_example
+
+***** SlideShare
+
+リンクカードと同様に、www.slideshare.netの埋め込み用URLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https://www.slideshare.net/slideshow/embed_code/key/testcode
+
+[[https://www.slideshare.net/slideshow/embed_code/key/testcode]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[slideshare](testcode)
+
+@[slideshare](testcode)
+#+end_example
+
+***** SpeakerDeck
+
+リンクカードと同様に、speakerdeck.netの埋め込み用URLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https://speakerdeck.com/player/testcode
+
+[[https://speakerdeck.com/player/testcode]]
+
+https://speakerdeck.com/player/testcode?slide=24
+
+[[https://speakerdeck.com/player/testcode?slide=24]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[speakerdec](testcode)
+
+@[speakerdec](testcode)
+
+@[speakerdec](testcode?slide=24)
+
+@[speakerdec](testcode?slide=24)
+#+end_example
+
+***** Docswell
+
+リンクカードと同様に、www.docswell.comの埋め込み用URLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https://www.docswell.com/s/{UserId}/{SlideId}-xxx-xxx
+
+https://www.docswell.com/slide/{Slided}/embed
+
+[[https://www.docswell.com/s/{UserId}/{SlideId}-xxx-xxx]]
+
+[[https://www.docswell.com/slide/{Slided}/embed]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[docswell](https://www.docswell.com/s/{UserId}/{SlideId}-xxx-xxx)
+
+@[docswell](https://www.docswell.com/slide/{Slided}/embed)
+
+@[docswell](https://www.docswell.com/s/{UserId}/{SlideId}-xxx-xxx)
+
+@[docswell](https://www.docswell.com/slide/{Slided}/embed)
+#+end_example
+
+***** JSFiddle
+
+リンクカードと同様に、jsfiddle.netの埋め込み用URLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https:://jsfiddle.com/ページ
+
+https:://jsfiddle.com/ページ/embedded/{Tabs}/{Visual}/
+
+[[https:://jsfiddle.com/ページ]]
+
+[[https:://jsfiddle.com/ページ/embedded/{Tabs}/{Visual}/]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[jsfiddle](https:://jsfiddle.com/ページ)
+
+@[jsfiddle](https:://jsfiddle.com/ページ/embedded/{Tabs}/{Visual}/)
+
+@[jsfiddle](https:://jsfiddle.com/ページ)
+
+@[jsfiddle](https:://jsfiddle.com/ページ/embedded/{Tabs}/{Visual}/)
+#+end_example
+
+***** CodeSandbox
+
+リンクカードと同様に、codesandbox.ioの埋め込み用URLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https:://codesandbox.io/iframeに含まれるsrcのURL
+
+[[https:://codesandbox.io/iframeに含まれるsrcのURL]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[codesandbox](https:://codesandbox.io/iframeに含まれるsrcのURL)
+
+@[codesandbox](https:://codesandbox.io/iframeに含まれるsrcのURL)
+#+end_example
+
+***** StackBlitz
+
+リンクカードと同様に、stackblitz.comの埋め込み用URLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https://stackblitz.com/埋め込み用URL
+
+[[https://stackblitz.com/埋め込み用URL]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[stackblitz](https://stackblitz.com/埋め込み用URL)
+
+@[stackblitz](https://stackblitz.com/埋め込み用URL)
+#+end_example
+
+***** Figma
+
+リンクカードと同様に、www.figma.comの埋め込み用URLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https://www.figma.com/ファイルまたはプロトタイプのURL
+
+[[https://www.figma.com/ファイルまたはプロトタイプのURL]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[figma](https://www.figma.com/ファイルまたはプロトタイプのURL)
+
+@[figma](https://www.figma.com/ファイルまたはプロトタイプのURL)
+#+end_example
+
+***** blueprintUE
+
+リンクカードと同様に、blueprintue.comのURLだけの行を記述します。
+
+Org:
+
+#+begin_example
+https://blueprintue.com/ページのURL
+
+[[https://blueprintue.com/ページのURL]]
+#+end_example
+
+Markdown:
+
+#+begin_example
+@[blueprintue](https://blueprintue.com/ページのURL)
+
+@[blueprintue](https://blueprintue.com/ページのURL)
+#+end_example
+
+***** コンテンツの埋め込みに関する設定
+
+コンテンツの埋め込みに関する設定は、 =org-yazenn-special-link-alist= 変数に設定されています。 =ox-yazenn-conf.el= を参照してください。
+
+#+begin_src lisp
+  (defcustom org-yazenn-special-link-alist '(("github.com" . "")
+                                             ("www.youtubu.com" . "")
+                                             ("x.com" . "")
+                                             ("twitter.com" . "")
+                                             ("gist.github.com" . "gist")
+                                             ("codepen.io" . "codepen")
+  									       ("www.slideshare.net" . "slideshare")
+                                             ("speakerdeck.com" . "speakerdeck")
+  									       ("www.docswell.com" . "docswell")
+                                             ("jsfiddle.net" . "jsfiddle")
+                                             ("codesandbox.io" . "codesandbox")
+                                             ("stackblitz.com" . "stackblitz")
+                                             ("www.figma.com" . "figma")
+                                             ("blueprintue.com" . "blueprintue"))
+    "Alist of embed url list available in Zenn.dev.
+
+  The key is a string to host of url.  The value are a string to correspoinding
+  string.  An Empty string is specified, then it is represented as is."
+    :group 'org-export-yazenn
+    :type 'alist)
+#+end_src
+
+**** ダイアグラム
+
+=mermaid.js= によるダイアグラム表示を利用する場合、srcブロックで言語名を =mermaid= と記述します。[fn:zenndiagram]
+
+[fn:zenndiagram] ダイアグラム https://zenn.dev/zenn/articles/markdown-guide#%E3%83%80%E3%82%A4%E3%82%A2%E3%82%B0%E3%83%A9%E3%83%A0
+
+Org:
+
+#+begin_example
+,#+begin_src mermaid
+graph TB
+    A[Hard edge] -->|Link text| B(Round edge)
+    B --> C{Decision}
+    C -->|One| D[Result one]
+    C -->|Two| E[Result two]
+,#+end_src
+#+end_example
+
+Markdown:
+
+#+begin_example
+```mermaid
+graph TB
+    A[Hard edge] -->|Link text| B(Round edge)
+    B --> C{Decision}
+    C -->|One| D[Result one]
+    C -->|Two| E[Result two]
+```
+#+end_example
+
+** org-publishとの連携設定例
+
+org-publish-project-alist 変数を設定します。
+以下は設定例です。
+
+orgaディレクトリに記事用のOrgファイルがあり、orgbディレクトリに本様のOrgファイルがある想定です。
+
+#+begin_src lisp
+;; HOME="home directory" /c/emacs/bin/emacs.exe --batch --no-init-file --load zenn-publish.el --funcall org-publish-all
+
+(require 'ox-publish)
+(require 'ox-yazenn-article)
+(require 'ox-yazenn-book)
+
+(setq my-working-directory "Org原稿があるディレクトリ")
+(setq my-target-directory "Zenn CLIが参照するディレクトリ")
+(setq org-yazenn-zenndev-username "Zenn.devのユーザーID")
+
+(cd my-working-directory)
+
+(setq org-publish-project-alist
+      `(;;("zenn" :components ("articles"))
+        ("zenn" :components ("articles" "books"))
+        ("articles"
+         :base-directory "./orga"
+         :recursive nil
+         :publishing-function org-yazenn-article-publish-to-md
+         ;; :publishing-directory "./articles"
+         :publishing-directory ,(file-name-concat my-target-directory "articles")
+         :with-author nil
+         :with-creater nil
+         :with-toc nil
+         :section-numbers nil
+         :yazenn-with-published t)
+        ("books"
+         :base-directory "./orgb"
+         :recursive nil
+         :publishing-function org-yazenn-book-publish-to-zenn-book
+         ;; :publishing-directory "./books"
+         :publishing-directory ,(file-name-concat my-target-directory "books")
+         :with-author nil
+         :with-creator nil
+         :with-toc nil
+         :section-numbers nil
+         :yazenn-with-published t)))
+#+end_src
+
+より詳しい設定例は、 =zenn-publish.el= を参照してください。本のチャプター文字列からローマ字表記を利用したslug文字列を自動生成する関数を使う例が書いてあります。
