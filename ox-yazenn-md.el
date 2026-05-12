@@ -200,14 +200,12 @@ INFO is a plist used as a communication channel."
 (defun org-yazenn--title-anchor (title)
   "Generate anchor ID string for Zenn.dev.
 TITLE is headline title."
-  (replace-regexp-in-string
-   "[\(\)]" "\\\\\\&"
-   (url-hexify-string
-    (replace-regexp-in-string "[[:blank:]]+" "-"
-                              (downcase
-                               (replace-regexp-in-string
-                                "\\$[^[:blank:]$]+\\$" "" title))
-                              org-yazenn-anchor-allowed-chars))))
+  (url-hexify-string
+   (replace-regexp-in-string "[[:blank:]]+" "-"
+                             (downcase
+                              (replace-regexp-in-string
+                               "\\$[^[:blank:]$]+\\$" "" (org-trim title))))
+   org-yazenn-anchor-allowed-chars))
 
 
 
